@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدیریت پیشرفته آژانس</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <style>
+        body { font-family: Vazirmatn, sans-serif; background-color: #f1f5f9; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        input, select { border: 1px solid #cbd5e1; padding: 10px; border-radius: 8px; width: 100%; outline: none; transition: 0.2s; }
+        input:focus { border-color: #2563eb; ring: 3px #dbeafe; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-5xl mx-auto">
+        <h1 class="text-3xl font-black text-gray-800 mb-8 text-center">سیستم مدیریت تراکنش‌های رانندگان</h1>
+
+        <div class="card p-6 mb-8 border-r-4 border-blue-600">
+            <label class="block mb-2 font-bold text-gray-700">تعریف راننده جدید:</label>
+            <div class="flex gap-3">
+                <input type="text" id="driverName" placeholder="نام راننده..." class="flex-grow">
+                <button onclick="addDriver()" class="bg-blue-600 text-white px-8 py-2 rounded-lg font-bold hover:bg-blue-700 shadow-md">ثبت</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-4 card p-4 h-fit">
+                <h2 class="font-bold text-gray-700 border-b pb-3 mb-4 flex justify-between">
+                    <span>لیست رانندگان</span>
+                    <span class="text-xs text-gray-400">تعداد: <span id="driverCount">0</span></span>
+                </h2>
+                <div id="driverList" class="space-y-3"></div>
+            </div>
+
+            <div id="driverDetail" class="lg:col-span-8 card p-6 hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 id="selectedDriverTitle" class="text-2xl font-black text-blue-700"></h2>
+                    <button onclick="deleteDriver()" class="text-red-400 text-xs hover:text-red-600">حذف کامل راننده</button>
+                </div>
+                
+                <div class="bg-gray-50 p-6 rounded-xl mb-8 border border-gray-200">
+                    <input type="hidden" id="editTxIndex" value="-1">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="col-span-1 md:col-span-2">
+                            <label class="block text-xs mb-1 text-gray-500">نوع تراکنش</label>
+                            <select id="type" onchange="toggleInputs()">
+                                <option value="service">ثبت سرویس (کارکرد)</option>
+                                <option value="payment">واریزی به راننده (تسویه)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs mb-1 text-gray-500">تاریخ</label>
+                            <input type="text" id="date" placeholder="1402/xx/xx">
+                        </div>
+                        <div id="box-work">
+                            <label class="block text-xs mb-1 text-gray-500">مبلغ کارکرد</label>
+                            <input type="number" id="workAmount">
+                        </div>
+                        <div id="box-cash">
+                            <label class="block text-xs mb-1 text-gray-500">مبلغ نقدی</label>
+                            <input type="number" id="cashAmount">
+                        </div>
+                        <div id="box-comm">
+                            <label class="block text-xs mb-1 text-gray-500">درصد کمیسیون</label>
+                            <input type="number" id="commRate" value="20">
+                        </div>
+                        <div id="box-deposit" class="hidden">
+                            <label class="block text-xs mb-1 text-gray-500">مبلغ واریزی (تومان)</label>
+                            <input type="number" id="depositAmount">
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-6">
+                        <button id="btnSubmit" onclick="saveTransaction()" class="flex-grow bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 shadow-lg">ثبت تراکنش</button>
+                        <button onclick="clearForm()" class="bg-gray-200 text-gray-600 px-6 py-3 rounded-lg font-bold hover:bg-gray-300">پاک کردن فرم</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-600">
+                                <th class="p-3 text-right">تاریخ</th>
+                                <th class="p-3 text-right">توضیحات</th>
+                                <th class="p-3 text-right">مبلغ (مانده)</th>
+                                <th class="p-3 text-center">عملیات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionTable"></tbody>
+                    </table>
+                </div>
+
+                <div id="finalBalanceCard" class="mt-8 p-6 rounded-2xl flex justify-between items-center shadow-inner">
+                    <span class="font-bold text-lg">مانده نهایی حساب:</span>
+                    <div>
+                        <span id="totalBalance" class="text-3xl font-black">0</span>
+                        <span class="mr-2 font-bold">تومان</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let drivers = JSON.parse(localStorage.getItem('taxi_v2')) || [];
+        let currentIndex = null;
+
+        function saveAll() {
+            localStorage.setItem('taxi_v2', JSON.stringify(drivers));
+            renderDrivers();
+        }
+
+        function formatNum(num) {
+            return Number(num).toLocaleString();
+        }
+
+        function addDriver() {
+            const name = document.getElementById('driverName').value.trim();
+            if (!name) return;
+            drivers.push({ name, transactions: [], balance: 0 });
+            document.getElementById('driverName').value = '';
+            saveAll();
+        }
+
+        function renderDrivers() {
+            const list = document.getElementById('driverList');
+            document.getElementById('driverCount').innerText = drivers.length;
+            list.innerHTML = '';
+            drivers.forEach((d, i) => {
+                const div = document.createElement('div');
+                div.className = `p-4 border-2 rounded-xl cursor-pointer transition flex justify-between items-center ${currentIndex === i ? 'border-blue-500 bg-blue-50' : 'border-transparent bg-white shadow-sm hover:border-gray-200'}`;
+                div.innerHTML = `<span class="font-bold text-gray-700">${d.name}</span><span class="font-black ${d.balance < 0 ? 'text-red-500' : 'text-green-600'}">${formatNum(d.balance)}</span>`;
+                div.onclick = () => selectDriver(i);
+                list.appendChild(div);
+            });
+        }
+
+        function selectDriver(i) {
+            currentIndex = i;
+            document.getElementById('driverDetail').classList.remove('hidden');
+            document.getElementById('selectedDriverTitle').innerText = drivers[i].name;
+            clearForm();
+            renderTransactions();
+            renderDrivers();
+        }
+
+        function toggleInputs() {
+            const isService = document.getElementById('type').value === 'service';
+            document.getElementById('box-work').classList.toggle('hidden', !isService);
+            document.getElementById('box-cash').classList.toggle('hidden', !isService);
+            document.getElementById('box-comm').classList.toggle('hidden', !isService);
+            document.getElementById('box-deposit').classList.toggle('hidden', isService);
+        }
+
+        function clearForm() {
+            document.getElementById('editTxIndex').value = "-1";
+            document.getElementById('workAmount').value = "";
+            document.getElementById('cashAmount').value = "";
+            document.getElementById('depositAmount').value = "";
+            document.getElementById('date').value = new Date().toLocaleDateString('fa-IR');
+            document.getElementById('btnSubmit').innerText = "ثبت تراکنش";
+            document.getElementById('btnSubmit').className = "flex-grow bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 shadow-lg";
+        }
+
+        function saveTransaction() {
+            const d = drivers[currentIndex];
+            const type = document.getElementById('type').value;
+            const editIdx = parseInt(document.getElementById('editTxIndex').value);
+            
+            let amount = 0, rawData = {};
+
+            if (type === 'service') {
+                const work = Number(document.getElementById('workAmount').value);
+                const cash = Number(document.getElementById('cashAmount').value);
+                const rate = Number(document.getElementById('commRate').value);
+                const comm = work * (rate / 100);
+                amount = (cash - work) + comm;
+                rawData = { type, work, cash, rate };
+            } else {
+                const dep = Number(document.getElementById('depositAmount').value);
+                amount = dep;
+                rawData = { type, dep };
+            }
+
+            const txData = {
+                date: document.getElementById('date').value,
+                amount: amount,
+                rawData: rawData
+            };
+
+            if (editIdx === -1) {
+                d.transactions.push(txData);
+            } else {
+                d.transactions[editIdx] = txData;
+            }
+
+            calculateBalance(d);
+            saveAll();
+            renderTransactions();
+            clearForm();
+        }
+
+        function calculateBalance(driver) {
+            driver.balance = driver.transactions.reduce((sum, tx) => sum + tx.amount, 0);
+        }
+
+        function renderTransactions() {
+            const d = drivers[currentIndex];
+            const tbody = document.getElementById('transactionTable');
+            tbody.innerHTML = '';
+            
+            d.transactions.forEach((t, i) => {
+                let desc = t.rawData.type === 'service' ? `سرویس (${formatNum(t.rawData.work)})` : `واریزی تسویه`;
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-gray-50";
+                tr.innerHTML = `
+                    <td class="p-3">${t.date}</td>
+                    <td class="p-3 text-gray-500">${desc}</td>
+                    <td class="p-3 font-bold ${t.amount < 0 ? 'text-red-500' : 'text-green-600'}">${formatNum(t.amount)}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="editTx(${i})" class="text-blue-500 ml-3 hover:underline">ویرایش</button>
+                        <button onclick="deleteTx(${i})" class="text-red-400 hover:underline">حذف</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('totalBalance').innerText = formatNum(d.balance);
+            const card = document.getElementById('finalBalanceCard');
+            card.className = d.balance < 0 ? "mt-8 p-6 rounded-2xl flex justify-between items-center bg-red-50 text-red-700 shadow-inner" : "mt-8 p-6 rounded-2xl flex justify-between items-center bg-green-50 text-green-700 shadow-inner";
+        }
+
+        function deleteTx(i) {
+            if (confirm("این تراکنش حذف شود؟")) {
+                drivers[currentIndex].transactions.splice(i, 1);
+                calculateBalance(drivers[currentIndex]);
+                saveAll();
+                renderTransactions();
+            }
+        }
+
+        function editTx(i) {
+            const tx = drivers[currentIndex].transactions[i];
+            document.getElementById('editTxIndex').value = i;
+            document.getElementById('date').value = tx.date;
+            document.getElementById('type').value = tx.rawData.type;
+            toggleInputs();
+
+            if (tx.rawData.type === 'service') {
+                document.getElementById('workAmount').value = tx.rawData.work;
+                document.getElementById('cashAmount').value = tx.rawData.cash;
+                document.getElementById('commRate').value = tx.rawData.rate;
+            } else {
+                document.getElementById('depositAmount').value = tx.rawData.dep;
+            }
+
+            const btn = document.getElementById('btnSubmit');
+            btn.innerText = "بروزرسانی تراکنش";
+            btn.className = "flex-grow bg-orange-500 text-white py-3 rounded-lg font-bold hover:bg-orange-600 shadow-lg";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteDriver() {
+            if(confirm("کل اطلاعات این راننده پاک شود؟")) {
+                drivers.splice(currentIndex, 1);
+                currentIndex = null;
+                document.getElementById('driverDetail').classList.add('hidden');
+                saveAll();
+            }
+        }
+
+        renderDrivers();
+    </script>
+</body>
+</html>
